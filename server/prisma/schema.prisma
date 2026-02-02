@@ -1,0 +1,122 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  FACILITY_ADMIN
+  END_USER
+}
+
+enum MachineStatus {
+  ENABLED
+  DISABLED
+  MAINTENANCE
+}
+
+enum LockStatus {
+  LOCKED
+  UNLOCKED
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  role      Role
+  name      String?
+  email     String?  @unique // For Admins
+  mobile    String?  @unique // For End Users
+  password  String?  // For Admins
+  facilityId Int?
+  facility  Facility? @relation(fields: [facilityId], references: [id])
+  preferences Preference[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Facility {
+  id        Int      @id @default(autoincrement())
+  name      String
+  location  String?
+  machines  Machine[]
+  admins    User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Machine {
+  id        Int      @id @default(autoincrement())
+  name      String
+  facilityId Int
+  facility  Facility @relation(fields: [facilityId], references: [id])
+  status    MachineStatus @default(ENABLED)
+  lockStatus LockStatus @default(UNLOCKED)
+  maintenanceReason String?
+  paymentEnabled Boolean @default(false)
+  
+  configs       MachineConfig[]
+
+  // Configuration for presets (mapping to the 7 standard options)
+  // Options are 1-7.
+  liteOption   Int @default(1)
+  mediumOption Int @default(4)
+  strongOption Int @default(7)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Preference {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  decoctionLevel Int // 1-7
+  presetName String? // "Lite", "Medium", "Strong"
+  createdAt DateTime @default(now())
+}
+
+model SystemConfig {
+  id                    Int      @id @default(autoincrement())
+  option                Int      @unique
+  decoctionTime         Float
+  milkTime              Float
+  milkReverseTime       Float   @default(0)
+  decoctionReverseTime  Float   @default(0)
+  milkDelayTime         Float   @default(0)
+  decoctionDelayTime    Float   @default(0)
+  createdAt             DateTime @default(now())
+
+  updatedAt             DateTime @updatedAt
+}
+
+model MachineConfig {
+  id                    Int      @id @default(autoincrement())
+  machineId             Int
+  machine               Machine  @relation(fields: [machineId], references: [id])
+  option                Int
+  decoctionTime         Float
+  milkTime              Float
+  milkReverseTime       Float   @default(0)
+  decoctionReverseTime  Float   @default(0)
+  milkDelayTime         Float   @default(0)
+  decoctionDelayTime    Float   @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([machineId, option])
+}
+
+
+model UserLog {
+  id           Int      @id @default(autoincrement())
+  userId       Int?
+  mobileNumber String?
+  facilityId   Int
+  machineId    Int
+  option       Int
+  createdAt    DateTime @default(now())
+}
